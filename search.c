@@ -33,7 +33,7 @@ void kmp_build_dfa(const unsigned char *pattern, size_t m, size_t *dfa,
         X = dfa[(size_t)pattern[j] * m + X];
     }
 
-    *restart = X;
+   c
     /* TODO: дээрх эхлүүлэлтийг гүйцээ. */
 }
 
