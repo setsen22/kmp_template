@@ -104,5 +104,5 @@ int search_all(const unsigned char *text, size_t n,
 
     free(dfa);
 
-    return SEARCH_OK
+    return SEARCH_OK;
 }
