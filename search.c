@@ -1,4 +1,6 @@
 #include "search.h"
+#include <stdlib.h>
+#include <stdint.h>
 
 /* TODO 1: KMP-ийн DFA хүснэгтийг байгуул.
  *
@@ -10,11 +12,28 @@
 void kmp_build_dfa(const unsigned char *pattern, size_t m, size_t *dfa,
                    size_t *restart)
 {
-    (void)pattern;
-    for (size_t c = 0; c < KMP_ALPHABET; ++c)
-        for (size_t j = 0; j < m; ++j)
+   size_t c, j;
+    size_t X = 0;
+
+    for (c = 0; c < KMP_ALPHABET; c++) {
+        for (j = 0; j < m; j++) {
             dfa[c * m + j] = 0;
-    *restart = 0;
+        }
+    }
+
+    dfa[(size_t)pattern[0] * m] = 1;
+
+    for (j = 1; j < m; j++) {
+        for (c = 0; c < KMP_ALPHABET; c++) {
+            dfa[c * m + j] = dfa[c * m + X];
+        }
+
+        dfa[(size_t)pattern[j] * m + j] = j + 1;
+
+        X = dfa[(size_t)pattern[j] * m + X];
+    }
+
+    *restart = X;
     /* TODO: дээрх эхлүүлэлтийг гүйцээ. */
 }
 
@@ -35,11 +54,55 @@ int search_all(const unsigned char *text, size_t n,
                const unsigned char *pattern, size_t m,
                match_fn emit, void *context)
 {
-    (void)text;
-    (void)n;
-    (void)pattern;
-    (void)m;
-    (void)emit;
-    (void)context;
-    return SEARCH_NOT_IMPLEMENTED;
+    size_t *dfa;
+    size_t restart;
+    size_t state = 0;
+    size_t i;
+    size_t count;
+
+    if (m == 0 || pattern == NULL || emit == NULL ||
+        (n > 0 && text == NULL)) {
+        return SEARCH_BAD_ARGUMENT;
+    }
+
+    if (n == 0 || m > n) {
+        return SEARCH_OK;
+    }
+
+    if (m > SIZE_MAX / KMP_ALPHABET) {
+        return SEARCH_NO_MEMORY;
+    }
+
+    count = KMP_ALPHABET * m;
+
+    if (count > SIZE_MAX / sizeof(size_t)) {
+        return SEARCH_NO_MEMORY;
+    }
+
+    dfa = malloc(count * sizeof(size_t));
+
+    if (dfa == NULL) {
+        return SEARCH_NO_MEMORY;
+    }
+
+    kmp_build_dfa(pattern, m, dfa, &restart);
+
+    for (i = 0; i < n; i++) {
+        state = dfa[(size_t)text[i] * m + state];
+
+        if (state == m) {
+            size_t position = i + 1 - m;
+
+            if (emit(position, context) != 0) {
+                free(dfa);
+                return SEARCH_OUTPUT_ERROR;
+            }
+
+            state = restart;
+        }
+    }
+
+    free(dfa);
+
+    return SEARCH_OK;
 }
